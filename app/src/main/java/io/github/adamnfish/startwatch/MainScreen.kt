@@ -311,7 +311,7 @@ private fun AddNameDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** Redraws once a second, as the displayed second changes, and only while on screen. */
+/** Redraws only when the displayed time changes, and only while on screen. */
 @Composable
 private fun ElapsedTime(stopwatch: Stopwatch, now: () -> Moment, style: TextStyle) {
     var elapsed by remember(stopwatch) { mutableLongStateOf(stopwatch.elapsedMs(now())) }
@@ -321,7 +321,7 @@ private fun ElapsedTime(stopwatch: Stopwatch, now: () -> Moment, style: TextStyl
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     elapsed = stopwatch.elapsedMs(now())
-                    delay(1000 - elapsed % 1000)
+                    delay(untilNextChange(elapsed))
                 }
             }
         }
