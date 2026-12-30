@@ -9,6 +9,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
@@ -78,6 +79,19 @@ class ScreenshotTest {
         screenshot("notifications-4-single-status-bar")
         device.openNotification()
         screenshot("notifications-5-single-shade")
+    }
+
+    @Test
+    fun pausesFromTheNotification() {
+        show(AppState().start("Tea", context.store.now()))
+        device.openNotification()
+        Thread.sleep(SETTLE)
+        val pause = device.wait(Until.findObject(By.desc("Pause Tea")), TIMEOUT)
+        assertNotNull(pause)
+        pause.click()
+        Thread.sleep(SETTLE)
+        assertFalse(context.store.state.value.stopwatches.single().isRunning)
+        screenshot("notifications-7-paused")
     }
 
     @Test

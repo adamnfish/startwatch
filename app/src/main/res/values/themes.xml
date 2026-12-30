@@ -4,4 +4,8 @@
         <item name="android:windowNoTitle">true</item>
     </style>
     <color name="launcher_background">#14532D</color>
+    <style name="NotificationText">
+        <item name="android:textAppearance">@android:style/TextAppearance.DeviceDefault.Medium</item>
+        <item name="android:textSize">16sp</item>
+    </style>
 </resources>
