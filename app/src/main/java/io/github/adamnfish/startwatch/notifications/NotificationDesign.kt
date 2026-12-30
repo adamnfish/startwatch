@@ -17,4 +17,4 @@ fun interface NotificationDesign {
 }
 
 /** The design in use. */
-val currentDesign = NotificationDesign { _, _, _ -> emptyMap() }
+val currentDesign: NotificationDesign = SeparateNotifications
