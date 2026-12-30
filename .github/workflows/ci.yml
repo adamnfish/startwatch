@@ -65,6 +65,8 @@ jobs:
           profile: pixel_7
           cores: 4
           ram-size: 4096M
+          # The default is too small for this version of Android, which then fails to start.
+          disk-size: 8G
           script: scripts/ci-screenshots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
