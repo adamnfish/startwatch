@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Runs the screenshot tests on CI's emulator, once Android is ready for them. The system
+# reports that it has booted a little before (and sometimes restarts after) services are up.
+set -euo pipefail
+
+ready=0
+for _ in $(seq 60); do
+    if adb shell pm path android 2>/dev/null | grep -q '^package:' &&
+        adb shell cmd statusbar help >/dev/null 2>&1; then
+        ready=$((ready + 1))
+    else
+        ready=0
+    fi
+    # Ready for ten seconds in a row.
+    if [[ $ready == 5 ]]; then break; fi
+    sleep 2
+done
+if [[ $ready != 5 ]]; then
+    echo "Android did not become ready" >&2
+    exit 1
+fi
+
+./gradlew connectedDebugAndroidTest
