@@ -2,6 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="@dimen/notification_line"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
@@ -11,22 +12,23 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:ellipsize="end"
-        android:maxLines="1" />
+        android:ellipsize="middle"
+        android:singleLine="true" />
 
     <Chronometer
         android:id="@+id/time"
         style="@style/NotificationText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
         android:fontFeatureSettings="tnum" />
 
     <ImageView
         android:id="@+id/toggle"
         android:layout_width="48dp"
-        android:layout_height="36dp"
+        android:layout_height="@dimen/notification_line"
         android:layout_marginStart="8dp"
-        android:padding="6dp"
+        android:padding="8dp"
         android:scaleType="fitCenter"
-        android:tint="?android:attr/textColorPrimary" />
+        android:tint="@color/notification_text" />
 </LinearLayout>

@@ -52,4 +52,15 @@ class AppStateTest {
         val state = started.lap(tea, now).toggle(tea, now)
         assertEquals(state, appStateFromJson(state.toJson()))
     }
+
+    @Test
+    fun `a saved name keeps its spelling when typed differently`() =
+        assertEquals(listOf("Tea"), AppState().save("Tea").start(" tea", now).names())
+
+    @Test
+    fun `names are kept short, on one line and without half an emoji`() {
+        assertEquals("a b", limitName("a\nb"))
+        assertEquals("a".repeat(40), limitName("a".repeat(100)))
+        assertEquals("a".repeat(39), limitName("a".repeat(39) + "\uD83C\uDF75"))
+    }
 }

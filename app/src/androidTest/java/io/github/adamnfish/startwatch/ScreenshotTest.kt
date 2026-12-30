@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +29,7 @@ class ScreenshotTest {
     @Before
     fun setUp() {
         device.executeShellCommand("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
-        device.executeShellCommand("cmd uimode night no")
+        resetDisplay()
         // Emulators have no lock screen by default.
         device.executeShellCommand("locksettings set-disabled false")
         device.wakeUp()
@@ -40,8 +41,14 @@ class ScreenshotTest {
     @After
     fun tearDown() {
         device.executeShellCommand("cmd statusbar collapse")
-        device.executeShellCommand("cmd uimode night no")
+        resetDisplay()
         show(AppState())
+    }
+
+    private fun resetDisplay() {
+        device.executeShellCommand("cmd uimode night no")
+        device.executeShellCommand("settings put system font_scale 1.0")
+        device.setOrientationNatural()
     }
 
     @Test
@@ -64,34 +71,85 @@ class ScreenshotTest {
     }
 
     @Test
+    fun appEdgeCases() {
+        show(crowded)
+        openApp()
+        screenshot("app-4-crowded")
+        device.setOrientationLandscape()
+        screenshot("app-5-landscape")
+        device.setOrientationNatural()
+        largeText()
+        openApp()
+        screenshot("app-6-large-text")
+    }
+
+    @Test
+    fun startingBringsTheNewStopwatchIntoView() {
+        show(crowded)
+        openApp()
+        repeat(3) { device.swipe(500, 1800, 500, 900, 20) }
+        device.findObject(By.text("Start")).click()
+        assertNotNull(device.wait(Until.findObject(By.text("Stopwatch 7")), TIMEOUT))
+        screenshot("app-7-started-while-scrolled")
+    }
+
+    @Test
     fun notifications() {
         show(sample)
         screenshot("notifications-1-status-bar")
-        device.openNotification()
+        openShade("Pause Tea")
         screenshot("notifications-2-shade")
-        device.findObject(By.desc("Expand"))?.click()
-        screenshot("notifications-3-shade-expanded")
+        // Switching theme makes the system redraw the notification.
+        device.executeShellCommand("cmd uimode night yes")
+        screenshot("notifications-3-shade-dark")
+        assertNotNull("The paused time should not move", device.findObject(By.text("08:20")))
+        device.executeShellCommand("cmd uimode night no")
+        Thread.sleep(SETTLE)
+        device.findObject(By.desc("Collapse")).click()
+        screenshot("notifications-4-shade-collapsed")
     }
 
     @Test
-    fun oneNotification() {
-        show(sample.copy(stopwatches = sample.stopwatches.take(1)))
-        screenshot("notifications-4-single-status-bar")
-        device.openNotification()
-        screenshot("notifications-5-single-shade")
+    fun notificationEdgeCases() {
+        show(crowded)
+        openShade("Pause Stopwatch 6")
+        screenshot("notifications-5-crowded")
+        device.executeShellCommand("cmd statusbar collapse")
+        largeText()
+        show(AppState())
+        show(crowded)
+        openShade("Pause Stopwatch 6")
+        screenshot("notifications-6-large-text")
     }
 
     @Test
-    fun pausesFromTheNotification() {
+    fun pausesAndResumesFromTheNotification() {
         show(AppState().start("Tea", context.store.now()))
-        device.openNotification()
-        Thread.sleep(SETTLE)
-        val pause = device.wait(Until.findObject(By.desc("Pause Tea")), TIMEOUT)
-        assertNotNull(pause)
-        pause.click()
-        Thread.sleep(SETTLE)
+        openShade("Pause Tea")
+        press("Pause Tea")
         assertFalse(context.store.state.value.stopwatches.single().isRunning)
         screenshot("notifications-7-paused")
+        press("Resume Tea")
+        assertTrue(context.store.state.value.stopwatches.single().isRunning)
+    }
+
+    /** Opens the notification shade, once the system has drawn the expected button in it. */
+    private fun openShade(button: String) {
+        device.openNotification()
+        assertNotNull("No $button button", device.wait(Until.findObject(By.desc(button)), TIMEOUT))
+    }
+
+    private fun press(description: String) {
+        Thread.sleep(SETTLE)
+        val button = device.wait(Until.findObject(By.desc(description)), TIMEOUT)
+        assertNotNull(button)
+        button.click()
+        Thread.sleep(SETTLE)
+    }
+
+    private fun largeText() {
+        device.executeShellCommand("settings put system font_scale 2.0")
+        Thread.sleep(SETTLE)
     }
 
     @Test
@@ -100,14 +158,26 @@ class ScreenshotTest {
         device.sleep()
         Thread.sleep(SETTLE)
         device.wakeUp()
-        screenshot("notifications-6-lock-screen")
+        screenshot("notifications-8-lock-screen")
     }
+
+    private fun ago(seconds: Int) = context.store.now().let {
+        it.copy(wallMs = it.wallMs - seconds * 1000L, monotonicMs = it.monotonicMs - seconds * 1000L)
+    }
+
+    /** Long names, long times, many laps and more stopwatches than fit in a notification. */
+    private val crowded: AppState
+        get() {
+            val longName = "Bread, second loaf (the seeded one)"
+            val state = (1..6).fold(AppState(savedNames = listOf("Tea", longName))) { s, i -> s.start("", ago(i * 500)) }
+                .start("Reading", ago(400_000))
+                .start(longName, ago(40_000))
+            val bread = state.findByName(longName)!!.id
+            return (1..12).fold(state) { s, i -> s.lap(bread, ago(40_000 - i * 3_100)) }
+        }
 
     private val sample: AppState
         get() {
-            val now = context.store.now()
-            fun ago(seconds: Int) =
-                now.copy(wallMs = now.wallMs - seconds * 1000L, monotonicMs = now.monotonicMs - seconds * 1000L)
             val state = AppState(savedNames = listOf("Tea", "Laundry", "Reading"))
                 .start("Bread", ago(19_000))
                 .start("Laundry", ago(3_700))

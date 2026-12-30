@@ -1,0 +1,3 @@
+<resources>
+    <dimen name="notification_line">40dp</dimen>
+</resources>

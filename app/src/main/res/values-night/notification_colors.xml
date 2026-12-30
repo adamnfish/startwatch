@@ -1,0 +1,4 @@
+<resources>
+    <color name="notification_text">@android:color/system_neutral1_50</color>
+    <color name="notification_text_paused">@android:color/system_neutral2_300</color>
+</resources>

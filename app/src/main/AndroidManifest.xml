@@ -24,10 +24,10 @@
         </activity>
 
         <receiver
-            android:name=".notifications.ActionReceiver"
+            android:name=".notifications.ToggleReceiver"
             android:exported="false" />
 
-        <!-- Notifications are lost on restart and update, and depend on the wall clock. -->
+        <!-- The notification is lost on restart and update, and depends on the wall clock. -->
         <receiver
             android:name=".notifications.SystemEventReceiver"
             android:exported="false">

@@ -5,6 +5,7 @@ An Android app for running several stopwatches at once, each with its own label.
 - Start a stopwatch with one tap, with or without a label
 - Pause, resume, lap and clear each stopwatch independently
 - Save the names you use often, and start them with one tap
+- See the time on every stopwatch in one notification, and pause or resume from there
 - Stopwatches keep time when the app is closed and across restarts
 
 Startwatch doesn't run in the background. It records when each stopwatch started, and works out

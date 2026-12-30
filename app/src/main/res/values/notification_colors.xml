@@ -1,0 +1,6 @@
+<resources>
+    <!-- The system draws our layout with its own light theme, so theme colours would be unreadable
+         when it is dark. Resources do follow the system between light and dark. -->
+    <color name="notification_text">@android:color/system_neutral1_900</color>
+    <color name="notification_text_paused">@android:color/system_neutral2_600</color>
+</resources>

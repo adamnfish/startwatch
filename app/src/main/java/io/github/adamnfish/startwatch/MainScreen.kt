@@ -4,13 +4,25 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,11 +46,13 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +61,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -68,24 +83,50 @@ fun MainScreen(state: AppState, now: () -> Moment, update: Update) {
     var highlighted by remember { mutableStateOf<String?>(null) }
     var addingName by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
+    // Once started, a saved name is shown by its stopwatch instead.
+    val idleNames = state.savedNames.filter { state.findByName(it) == null }
+    // The stopwatches come after the "Saved" heading, the names and a gap.
+    val firstStopwatch = idleNames.size + 2
 
     LaunchedEffect(highlighted) {
         val index = state.stopwatches.indexOfFirst { it.id == highlighted }
         if (index >= 0) {
-            // The stopwatches come after the "Saved" heading and names.
-            list.animateScrollToItem(1 + state.savedNames.size + index)
+            list.reveal(firstStopwatch + index)
             delay(1500)
         }
         highlighted = null
     }
 
+    // A new stopwatch goes first, which may be out of view.
+    val count = state.stopwatches.size
+    var previousCount by remember { mutableIntStateOf(count) }
+    LaunchedEffect(count) {
+        val added = count > previousCount
+        previousCount = count
+        if (added) list.reveal(firstStopwatch)
+    }
+
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+        Column(
+            Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .wrapContentWidth()
+                .widthIn(max = 640.dp)
+                .padding(horizontal = 16.dp),
+        ) {
             QuickStart(onStart = { label ->
                 highlighted = state.findByName(label)?.id
                 update { start(label, it) }
             })
-            LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = list,
+                // The list scrolls behind the navigation bar, but can end above it.
+                contentPadding = PaddingValues(
+                    bottom = 16.dp + WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding(),
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 item(key = "saved") {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -102,9 +143,8 @@ fun MainScreen(state: AppState, now: () -> Moment, update: Update) {
                         )
                     }
                 }
-                items(state.savedNames, key = { "saved:$it" }) {
-                    SavedRow(it, state.findByName(it), now, update)
-                }
+                items(idleNames, key = { "saved:$it" }) { SavedRow(it, update) }
+                item(key = "gap") { Spacer(Modifier.height(8.dp)) }
                 items(state.stopwatches, key = { it.id }) {
                     StopwatchCard(it, state.isSaved(it.name), it.id == highlighted, now, update)
                 }
@@ -114,6 +154,17 @@ fun MainScreen(state: AppState, now: () -> Moment, update: Update) {
     if (addingName) {
         AddNameDialog(onAdd = { name -> update { save(name) } }, onDismiss = { addingName = false })
     }
+}
+
+/** Scrolls to an item, unless all of it is already in view. */
+private suspend fun LazyListState.reveal(index: Int) {
+    withFrameNanos { } // Let the list lay out any change first.
+    val visible = layoutInfo.visibleItemsInfo.any {
+        it.index == index &&
+            it.offset >= 0 &&
+            it.offset + it.size <= layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+    }
+    if (!visible) animateScrollToItem(index)
 }
 
 @Composable
@@ -132,14 +183,14 @@ private fun QuickStart(onStart: (label: String) -> Unit) {
     ) {
         OutlinedTextField(
             value = label,
-            onValueChange = { label = it },
+            onValueChange = { label = limitName(it) },
             modifier = Modifier.weight(1f),
-            placeholder = { Text("Label (optional)") },
+            placeholder = { Text("Label (optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { start() }),
         )
-        Button(onClick = start, Modifier.height(56.dp)) { Text("Start") }
+        Button(onClick = start, Modifier.heightIn(min = 56.dp)) { Text("Start") }
     }
 }
 
@@ -159,12 +210,12 @@ private fun StopwatchCard(
         ),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row {
                 Column(Modifier.weight(1f)) {
                     Text(
                         stopwatch.name,
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     ElapsedTime(stopwatch, now, MaterialTheme.typography.displaySmall)
@@ -182,7 +233,7 @@ private fun StopwatchCard(
                 }
             }
             if (stopwatch.laps.isNotEmpty()) Laps(stopwatch.laps)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (stopwatch.isRunning) {
                     FilledTonalButton(onClick = { update { toggle(stopwatch.id, it) } }) { Text("Pause") }
                     OutlinedButton(onClick = { update { lap(stopwatch.id, it) } }) { Text("Lap") }
@@ -198,36 +249,38 @@ private fun StopwatchCard(
 /** Newest first, each with the time since the previous lap and the total. */
 @Composable
 private fun Laps(laps: List<Long>) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val style = MaterialTheme.typography.bodyMedium.tabular()
     Column {
-        laps.indices.reversed().forEach { i ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                val style = MaterialTheme.typography.bodyMedium.tabular()
-                Text("Lap ${i + 1}", style = style)
-                Text("+${formatElapsed(laps[i] - (laps.getOrNull(i - 1) ?: 0))}", style = style)
-                Text(formatElapsed(laps[i]), style = style)
+        laps.indices.reversed().take(if (showAll) laps.size else RECENT_LAPS).forEach { i ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val time = style.copy(textAlign = TextAlign.End)
+                Text("Lap ${i + 1}", Modifier.weight(1f), style = style)
+                Text("+${formatElapsed(laps[i] - (laps.getOrNull(i - 1) ?: 0))}", Modifier.weight(1f), style = time)
+                Text(formatElapsed(laps[i]), Modifier.weight(1f), style = time)
+            }
+        }
+        if (laps.size > RECENT_LAPS) {
+            TextButton(onClick = { showAll = !showAll }) {
+                Text(if (showAll) "Show fewer laps" else "Show all ${laps.size} laps")
             }
         }
     }
 }
 
+private const val RECENT_LAPS = 3
+
 @Composable
-private fun SavedRow(name: String, stopwatch: Stopwatch?, now: () -> Moment, update: Update) {
+private fun SavedRow(name: String, update: Update) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(onClick = {
-            update { if (stopwatch == null) start(name, it) else toggle(stopwatch.id, it) }
-        }) {
-            if (stopwatch?.isRunning == true) {
-                Symbol(R.drawable.ic_pause, "Pause $name")
-            } else {
-                Symbol(R.drawable.ic_play, "Start $name")
-            }
+        FilledTonalIconButton(onClick = { update { start(name, it) } }) {
+            Symbol(R.drawable.ic_play, "Start $name")
         }
         Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (stopwatch != null) ElapsedTime(stopwatch, now, MaterialTheme.typography.bodyLarge)
         IconButton(onClick = { update { unsave(name) } }) {
             Symbol(R.drawable.ic_close, "Remove $name from saved")
         }
@@ -247,7 +300,7 @@ private fun AddNameDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
         text = {
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = limitName(it) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) add() }),
