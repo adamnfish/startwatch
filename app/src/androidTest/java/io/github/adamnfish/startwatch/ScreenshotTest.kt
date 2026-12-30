@@ -28,6 +28,8 @@ class ScreenshotTest {
     fun setUp() {
         device.executeShellCommand("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         device.executeShellCommand("cmd uimode night no")
+        // Emulators have no lock screen by default.
+        device.executeShellCommand("locksettings set-disabled false")
         device.wakeUp()
         device.executeShellCommand("wm dismiss-keyguard")
         device.pressHome()
@@ -122,6 +124,6 @@ class ScreenshotTest {
 
     private companion object {
         const val TIMEOUT = 10_000L
-        const val SETTLE = 1_500L
+        const val SETTLE = 2_500L
     }
 }

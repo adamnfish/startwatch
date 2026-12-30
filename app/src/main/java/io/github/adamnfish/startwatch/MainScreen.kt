@@ -72,7 +72,8 @@ fun MainScreen(state: AppState, now: () -> Moment, update: Update) {
     LaunchedEffect(highlighted) {
         val index = state.stopwatches.indexOfFirst { it.id == highlighted }
         if (index >= 0) {
-            list.animateScrollToItem(index)
+            // The stopwatches come after the "Saved" heading and names.
+            list.animateScrollToItem(1 + state.savedNames.size + index)
             delay(1500)
         }
         highlighted = null
@@ -85,12 +86,9 @@ fun MainScreen(state: AppState, now: () -> Moment, update: Update) {
                 update { start(label, it) }
             })
             LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.stopwatches, key = { it.id }) {
-                    StopwatchCard(it, state.isSaved(it.name), it.id == highlighted, now, update)
-                }
                 item(key = "saved") {
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 16.dp),
+                        Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("Saved", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -106,6 +104,9 @@ fun MainScreen(state: AppState, now: () -> Moment, update: Update) {
                 }
                 items(state.savedNames, key = { "saved:$it" }) {
                     SavedRow(it, state.findByName(it), now, update)
+                }
+                items(state.stopwatches, key = { it.id }) {
+                    StopwatchCard(it, state.isSaved(it.name), it.id == highlighted, now, update)
                 }
             }
         }
