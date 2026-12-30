@@ -1,0 +1,18 @@
+# Local toolchain (Android SDK, Gradle caches, emulation shims)
+/.android/
+local.properties
+mise.local.toml
+
+# Build output
+build/
+.gradle/
+.kotlin/
+
+# Signing material must never be committed
+*.jks
+*.keystore
+*.p12
+
+.idea/
+*.iml
+.claude/

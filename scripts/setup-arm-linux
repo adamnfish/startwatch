@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Google only publishes aapt2, a tool every Android build needs, for x86-64 Linux.
+# On an ARM machine running Debian, this fetches QEMU's user-mode emulator and the few
+# x86-64 libraries aapt2 uses, and points Gradle at the result. It installs nothing
+# system-wide: everything goes in .android/. Re-run it after changing the "agp" version.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+dir=$root/.android/aapt2
+agp=$(sed -n 's/^agp = "\(.*\)"$/\1/p' "$root/gradle/libs.versions.toml")
+maven=https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2
+mirror=https://deb.debian.org/debian
+
+if [[ $(uname -sm) != "Linux aarch64" ]]; then
+    echo "Only needed on ARM Linux." >&2
+    exit 1
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$dir/sysroot"
+cd "$work"
+
+echo "Fetching QEMU..."
+apt-get download qemu-user >/dev/null
+dpkg-deb --fsys-tarfile qemu-user_*.deb | tar -x -C "$dir" --strip-components=3 ./usr/bin/qemu-x86_64
+
+echo "Fetching x86-64 libraries..."
+suite=$(. /etc/os-release && echo "$VERSION_CODENAME")
+curl -fsSL "$mirror/dists/$suite/main/binary-amd64/Packages.xz" | xz -d >packages
+for package in libc6 libgcc-s1 libstdc++6 zlib1g; do
+    read -r path sha < <(awk -v p="$package" '
+        $1 == "Package:" { found = ($2 == p) }
+        found && $1 == "Filename:" { path = $2 }
+        found && $1 == "SHA256:" { print path, $2; exit }' packages)
+    curl -fsSL -o "$package.deb" "$mirror/$path"
+    echo "$sha  $package.deb" | sha256sum --check --quiet
+    dpkg-deb -x "$package.deb" "$dir/sysroot"
+done
+ln -sfn usr/lib64 "$dir/sysroot/lib64"
+ln -sfn usr/lib "$dir/sysroot/lib"
+
+echo "Fetching aapt2 for Android Gradle plugin $agp..."
+version=$(curl -fsSL "$maven/maven-metadata.xml" | sed -n "s:.*<version>\($agp-[0-9]*\)</version>.*:\1:p")
+curl -fsSL -o aapt2.jar "$maven/$version/aapt2-$version-linux.jar"
+python3 -m zipfile -e aapt2.jar unpacked
+install -m 755 unpacked/aapt2 "$dir/aapt2-x86_64"
+
+cat >"$dir/aapt2" <<EOF
+#!/bin/sh
+exec "$dir/qemu-x86_64" -L "$dir/sysroot" "$dir/aapt2-x86_64" "\$@"
+EOF
+chmod +x "$dir/aapt2"
+"$dir/aapt2" version
+
+# User-level Gradle settings, so other machines are unaffected.
+mkdir -p "$root/.android/gradle"
+settings=$root/.android/gradle/gradle.properties
+touch "$settings"
+sed -i '/^android\.aapt2FromMavenOverride=/d' "$settings"
+echo "android.aapt2FromMavenOverride=$dir/aapt2" >>"$settings"
+echo "Done."

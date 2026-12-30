@@ -1,0 +1,17 @@
+[tools]
+java = "corretto-21"
+
+[env]
+# Keep the Android SDK and Gradle's caches inside the project (gitignored).
+ANDROID_HOME = "{{config_root}}/.android/sdk"
+ANDROID_USER_HOME = "{{config_root}}/.android/user"
+GRADLE_USER_HOME = "{{config_root}}/.android/gradle"
+_.path = ["{{config_root}}/.android/sdk/platform-tools"]
+
+[tasks.build]
+description = "Build the debug APK and run unit tests and lint"
+run = "./gradlew testDebugUnitTest lintDebug assembleDebug"
+
+[tasks.install-app]
+description = "Build and install the debug app on a connected device"
+run = "./gradlew assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk"
