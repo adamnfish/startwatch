@@ -4,7 +4,8 @@
 set -euo pipefail
 
 mkdir -p app/build/reports/androidTests
-adb logcat -b crash,system -v time >app/build/reports/androidTests/logcat.txt &
+adb logcat -b crash,system -v time >app/build/reports/androidTests/logcat.txt 2>&1 &
+trap 'kill %1' EXIT
 
 ready=0
 for _ in $(seq 60); do
@@ -25,4 +26,4 @@ if [[ $ready != 5 ]]; then
     exit 1
 fi
 
-./gradlew connectedDebugAndroidTest
+timeout 600 ./gradlew connectedDebugAndroidTest
