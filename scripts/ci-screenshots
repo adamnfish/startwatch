@@ -3,9 +3,14 @@
 # reports that it has booted a little before (and sometimes restarts after) services are up.
 set -euo pipefail
 
+mkdir -p app/build/reports/androidTests
+adb logcat -b crash,system -v time >app/build/reports/androidTests/logcat.txt &
+
 ready=0
 for _ in $(seq 60); do
+    # Shared storage is mounted once the user is unlocked, at the end of startup.
     if adb shell pm path android 2>/dev/null | grep -q '^package:' &&
+        adb shell sm list-volumes 2>/dev/null | grep -q '^emulated;0 mounted' &&
         adb shell cmd statusbar help >/dev/null 2>&1; then
         ready=$((ready + 1))
     else
