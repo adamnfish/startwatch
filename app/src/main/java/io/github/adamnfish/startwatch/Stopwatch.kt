@@ -36,10 +36,18 @@ data class Stopwatch(
     fun lap(now: Moment) = if (isRunning) copy(laps = laps + elapsedMs(now)) else this
 }
 
-/** Formats as `MM:SS`, or `H:MM:SS` from an hour, matching the system's own chronometer. */
+/** From here on, seconds are more detail than anyone needs. */
+private const val HIDE_SECONDS_FROM = 3_600_000L
+
+/** Formats as `2:12`, then `1h 2m` from an hour and `4d 15h 6m` from a day. */
 fun formatElapsed(ms: Long): String {
     val seconds = ms / 1000
-    val (h, m, s) = Triple(seconds / 3600, seconds / 60 % 60, seconds % 60)
-    fun Long.padded() = toString().padStart(2, '0')
-    return if (h > 0) "$h:${m.padded()}:${s.padded()}" else "${m.padded()}:${s.padded()}"
+    val minutes = seconds / 60
+    if (ms < HIDE_SECONDS_FROM) return "$minutes:${(seconds % 60).toString().padStart(2, '0')}"
+    val days = minutes / 1440
+    val time = "${minutes / 60 % 24}h ${minutes % 60}m"
+    return if (days > 0) "${days}d $time" else time
 }
+
+/** How long until [formatElapsed] gives something different. */
+fun untilNextChange(ms: Long): Long = (if (ms < HIDE_SECONDS_FROM) 1_000L else 60_000L).let { it - ms % it }

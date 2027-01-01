@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import android.util.TypedValue
 import android.widget.RemoteViews
 import io.github.adamnfish.startwatch.Moment
@@ -78,6 +79,9 @@ class StopwatchNotifications(private val context: Context) {
             val elapsed = stopwatch.elapsedMs(now)
             setTextViewText(R.id.name, if (others > 0) "${stopwatch.name} (+$others more)" else stopwatch.name)
             if (stopwatch.isRunning) {
+                // Shows "2m 12s", "12m" or "1h 2m", rather than "02:12". The setting has no public method,
+                // but the system applies it for us. Earlier versions of Android would reject it.
+                if (Build.VERSION.SDK_INT >= 37) setBoolean(R.id.time, "setUseAdaptiveFormat", true)
                 setChronometer(R.id.time, now.monotonicMs - elapsed, null, true)
             } else {
                 // A stopped chronometer would show a later time whenever the system redraws it.

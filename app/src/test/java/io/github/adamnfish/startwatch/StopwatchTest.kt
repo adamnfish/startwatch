@@ -40,8 +40,18 @@ class StopwatchTest {
 
     @Test
     fun `formats elapsed time`() {
-        assertEquals("00:05", formatElapsed(5_999))
-        assertEquals("59:59", formatElapsed(3_599_000))
-        assertEquals("26:01:01", formatElapsed(93_661_000))
+        assertEquals("0:05", formatElapsed(5_999))
+        assertEquals("2:12", formatElapsed(132_000))
+        assertEquals("59:59", formatElapsed(3_599_999))
+        assertEquals("1h 0m", formatElapsed(3_600_000))
+        assertEquals("10h 2m", formatElapsed(36_179_000))
+        assertEquals("1d 2h 1m", formatElapsed(93_661_000))
+    }
+
+    @Test
+    fun `knows when the displayed time next changes`() {
+        assertEquals(1, untilNextChange(3_599_999))
+        assertEquals(1_000, untilNextChange(5_000))
+        assertEquals(59_500, untilNextChange(3_600_500))
     }
 }

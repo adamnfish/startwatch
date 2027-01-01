@@ -102,7 +102,7 @@ class ScreenshotTest {
         // Switching theme makes the system redraw the notification.
         device.executeShellCommand("cmd uimode night yes")
         screenshot("notifications-3-shade-dark")
-        assertNotNull("The paused time should not move", device.findObject(By.text("08:20")))
+        assertNotNull("The paused time should not move", device.findObject(By.text("8:20")))
         device.executeShellCommand("cmd uimode night no")
         Thread.sleep(SETTLE)
         device.findObject(By.desc("Collapse")).click()
